@@ -1,169 +1,127 @@
-# Sentiment Analysis - Movie Review Classification
+# Open-Model Sentiment Analysis: Classical ML vs. Fine-Tuned Encoder vs. Open LLM Serving
 
-An R-based machine learning project for analyzing and classifying sentiment in movie reviews as positive or negative.
+An end-to-end open-model evaluation, fine-tuning, and inference benchmarking project built on the 50,000-review IMDB dataset. Designed to answer a practical product and engineering trade-off:
 
-## Overview
+> **Research Question:** *Does a fine-tuned open transformer (`distilbert-base-uncased`) beat a leak-free TF-IDF Logistic Regression baseline on IMDB sentiment, how does it compare against zero-shot open generative LLMs (`Qwen2.5-3B-Instruct`), and what does each tier cost in GPU VRAM, latency, and serving complexity?*
 
-This project implements a sentiment analysis model that processes movie reviews and predicts their sentiment polarity. The model uses natural language processing techniques combined with machine learning algorithms to accurately classify reviews.
+> **Migration Note:** This expansion modernizes the original R-based repository (`legacy_r/` or root `*.R` scripts) into a reproducible Python workflow using **PyTorch, Hugging Face (`transformers`, `datasets`), scikit-learn, FastAPI, Ollama, and vLLM/SGLang**, fixing a TF-IDF train/test leakage issue in the original R scripts and freezing a single stratified split across all models.
 
-## Table of Contents
+## Repository Structure
 
-- [Features](#features)
-- [Installation](#installation)
-- [Usage](#usage)
-- [Project Structure](#project-structure)
-- [Model Details](#model-details)
-- [Requirements](#requirements)
-- [Results](#results)
-- [Contributing](#contributing)
+```
+.
+├── configs/config.yaml                  # Centralized paths, seeds, hyperparameters, serving URLs
+├── data/                                # Place IMDB_Dataset.csv here (gitignored); splits.json generated here
+├── src/
+│   ├── prepare_data.py                  # Step 1 & 3: HTML cleanup, frozen 72/8/20 split, token-length audit
+│   ├── train_baseline.py                # Step 1: Leak-free Python TF-IDF + Logistic Regression baseline
+│   ├── train_distilbert.py              # Step 4: PyTorch + HF Trainer fine-tuning (FP16, multi-seed, VRAM logs)
+│   ├── evaluate_and_error_analysis.py   # Step 5: Confusion matrices, length buckets, 7-topic LDA audit, 30 error CSV
+│   ├── serve_distilbert.py              # Step 6A: FastAPI + PyTorch FP16 inference server
+│   └── benchmark_serving.py             # Step 6B: Async concurrency benchmark (DistilBERT, Ollama, vLLM, SGLang)
+├── notebooks/
+│   └── colab_end_to_end.ipynb           # Free Google Colab T4 GPU walkthrough
+├── docs/
+│   ├── model_readiness_checklist.md     # PM Artifact: Open-model readiness & hardware/VRAM matrix
+│   ├── devex_friction_log.md            # PM Artifact: Developer friction log -> Product Requirements
+│   └── blog_post_draft.md               # Technical tutorial draft + LinkedIn summary
+└── requirements.txt                     # Pinned Python dependencies
+```
 
-## Features
+## Results Summary (Frozen 10,000-Review Test Set)
 
-- **Text Preprocessing**: Cleaning and preparing raw review text for analysis
-- **Feature Extraction**: Converting text data into numerical features
-- **Model Training**: Training ML models on labeled review data
-- **Sentiment Classification**: Classifying reviews as positive or negative
-- **Performance Evaluation**: Assessing model accuracy and metrics
+*Run the reproduction commands below and replace `[TBD]` entries with your logged outputs from `results/`.*
 
-## Installation
+| Model Tier | Engine / Stack | Accuracy | F1 | ROC-AUC | Train Time | Peak VRAM | Single-Req P50 |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| Prior R Baseline (reference) | R `tm` + `glm` | 88.4% | — | — | — | CPU | — |
+| TF-IDF + Logistic Regression | scikit-learn (leak-free) | [TBD] | [TBD] | [TBD] | [TBD] s | CPU | [TBD] ms |
+| DistilBERT (seed 42, len=256) | PyTorch + HF Trainer (FP16) | [TBD] | [TBD] | [TBD] | [TBD] s | [TBD] GB | [TBD] ms |
+| DistilBERT (seed 123, len=256) | PyTorch + HF Trainer (FP16) | [TBD] | [TBD] | [TBD] | [TBD] s | [TBD] GB | [TBD] ms |
+| Qwen2.5-3B-Instruct (zero-shot) | Ollama / vLLM | [TBD]* | — | — | 0 s | [TBD] GB | [TBD] ms |
 
-1. Clone the repository:
+*\*Zero-shot accuracy measured on the sampled concurrency benchmark subset (`benchmark_serving.py`).*
+
+### Serving Concurrency Comparison (Ollama vs. vLLM vs. DistilBERT API)
+
+| Backend | Model | Concurrency = 1 (P99 / req/s) | Concurrency = 4 (P99 / req/s) | Concurrency = 8 (P99 / req/s) | Concurrency = 16 (P99 / req/s) | Format Compliance |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| FastAPI + PyTorch FP16 | DistilBERT-base | [TBD] | [TBD] | [TBD] | [TBD] | 100% |
+| Ollama | `qwen2.5:3b` | [TBD] | [TBD] | [TBD] | [TBD] | [TBD] |
+| vLLM | `Qwen/Qwen2.5-3B-Instruct` | [TBD] | [TBD] | [TBD] | [TBD] | [TBD] |
+
+## Reproduce
+
+### 1. Environment Setup
+
 ```bash
-git clone https://github.com/kofili98/Sentiment-Analysis.git
-cd Sentiment-Analysis
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
 ```
 
-2. Install required R packages:
-```r
-# Install dependencies
-packages <- c("tm", "quanteda", "caret", "e1071", "randomForest", "tidytext")
-install.packages(packages)
+Place `IMDB_Dataset.csv` (50,000 rows with `review` and `sentiment` columns) into `data/IMDB_Dataset.csv`.
+
+### 2. Freeze Data Split & Audit Token Lengths
+
+```bash
+python3 -m src.prepare_data --config configs/config.yaml --audit-tokens
 ```
 
-## Usage
+### 3. Run Leak-Free TF-IDF Baseline
 
-### Basic Usage
-
-1. Load your movie reviews dataset
-2. Run the preprocessing script to clean and prepare the text
-3. Train the model on labeled examples
-4. Use the trained model to predict sentiment on new reviews
-
-### Example
-
-```r
-# Load the script
-source("sentiment_analysis.R")
-
-# Prepare your data
-reviews_data <- read.csv("movie_reviews.csv")
-
-# Preprocess the text
-processed_reviews <- preprocess_text(reviews_data$review)
-
-# Train the model
-model <- train_sentiment_model(processed_reviews, reviews_data$sentiment)
-
-# Make predictions
-predictions <- predict_sentiment(model, new_reviews)
+```bash
+python3 -m src.train_baseline --config configs/config.yaml
 ```
 
-## Project Structure
+### 4. Fine-Tune DistilBERT (Run on Colab T4 GPU or Local CUDA GPU)
 
-```
-Sentiment-Analysis/
-├── README.md                          # This file
-├── sentiment_analysis.R               # Main analysis script
-├── data/
-│   ├── movie_reviews.csv             # Training dataset
-│   └── test_reviews.csv              # Test dataset
-├── models/                           # Saved model files
-└── results/                          # Output results and visualizations
+```bash
+python3 -m src.train_distilbert --config configs/config.yaml --seeds 42 123
+# Optional length ablation (512 tokens vs 256 tokens):
+python3 -m src.train_distilbert --config configs/config.yaml --seeds 42 --max-length 512
 ```
 
-## Model Details
+### 5. Run Evaluation & Error Analysis
 
-### Data Preprocessing
-- **Tokenization**: Breaking text into individual words/tokens
-- **Lowercasing**: Converting all text to lowercase
-- **Stopword Removal**: Removing common words (the, is, a, etc.)
-- **Stemming/Lemmatization**: Reducing words to root forms
-- **Punctuation Removal**: Cleaning special characters
-
-### Feature Engineering
-- **Bag of Words (BoW)**: Creating word frequency matrices
-- **TF-IDF**: Term frequency-inverse document frequency weighting
-- **Word Embeddings**: Semantic representations of words
-
-### Classification Algorithms
-The project may use one or more of the following algorithms:
-- **Naive Bayes**: Probabilistic classifier based on Bayes' theorem
-- **Support Vector Machines (SVM)**: Finding optimal decision boundaries
-- **Random Forest**: Ensemble method using multiple decision trees
-- **Logistic Regression**: Linear classification model
-
-## Requirements
-
-- **R Version**: 3.6.0 or higher
-- **Core Libraries**:
-  - `tm` - Text mining framework
-  - `quanteda` - Quantitative text analysis
-  - `tidytext` - Text data tidying and analysis
-  - `caret` - Classification and regression training
-  - `e1071` - Support Vector Machines and Naive Bayes
-  - `randomForest` - Random Forest implementation
-
-## Results
-
-### Performance Metrics
-The model is evaluated using:
-- **Accuracy**: Overall correctness of predictions
-- **Precision**: Proportion of positive predictions that are correct
-- **Recall**: Proportion of actual positives correctly identified
-- **F1-Score**: Harmonic mean of precision and recall
-- **Confusion Matrix**: Breakdown of true/false positives and negatives
-
-### Example Output
-```
-Accuracy: 85%
-Precision: 0.87
-Recall: 0.83
-F1-Score: 0.85
+```bash
+python3 -m src.evaluate_and_error_analysis \
+  --baseline-dir results/baseline \
+  --distilbert-run-dir results/distilbert/seed_42_len_256
 ```
 
-## How Sentiment Analysis Works
+Inspect `results/analysis/distilbert_error_samples.csv` (30 high-confidence errors), `length_bucket_audit.csv`, and `lda_topic_error_audit.csv`.
 
-1. **Input**: Raw movie review text
-2. **Preprocessing**: Text is cleaned and normalized
-3. **Vectorization**: Text is converted to numerical features
-4. **Classification**: ML model predicts sentiment label
-5. **Output**: Sentiment prediction (Positive/Negative) with confidence score
+### 6. Serve & Benchmark Concurrency
 
-## Future Enhancements
+**Track A — Fine-tuned DistilBERT (FastAPI + PyTorch):**
+```bash
+MODEL_DIR=results/distilbert/seed_42_len_256/best_model \
+uvicorn src.serve_distilbert:app --host 0.0.0.0 --port 8000
 
-- [ ] Multi-class sentiment classification (positive, neutral, negative)
-- [ ] Aspect-based sentiment analysis
-- [ ] Deep learning models (neural networks, LSTM)
-- [ ] Real-time prediction API
-- [ ] Visualization dashboard
-- [ ] Support for multiple languages
+python3 -m src.benchmark_serving --backend distilbert
+```
 
-## Contributing
+**Track B — Open Generative LLM (Ollama vs. vLLM):**
+```bash
+# Local prototyping with Ollama
+ollama pull qwen2.5:3b
+python3 -m src.benchmark_serving --backend ollama
 
-Contributions are welcome! Please feel free to:
-- Report issues and bugs
-- Suggest improvements
-- Submit pull requests
-- Share feedback
+# Production-style serving with vLLM (Linux + NVIDIA GPU, >=16 GB VRAM)
+pip install vllm
+vllm serve Qwen/Qwen2.5-3B-Instruct --port 8001 --dtype half --max-model-len 2048
+python3 -m src.benchmark_serving --backend vllm
+```
 
-## License
+## Product Management & Ecosystem Artifacts
 
-This project is open source and available under the MIT License.
+- **[Open-Model Readiness Checklist & Hardware Matrix](docs/model_readiness_checklist.md)** — Compares DistilBERT, Qwen2.5-3B-Instruct, Gemma-2-2B-it, and NVIDIA Nemotron-Mini-4B-Instruct across licenses, VRAM budgets, quantization, and serving engine support.
+- **[Developer Friction Log & Product Requirements](docs/devex_friction_log.md)** — Captures hands-on friction across tokenization, T4 fine-tuning, and Ollama/vLLM serving, translated into actionable PM requirements.
+- **[Technical Blog Post & Social Launch Draft](docs/blog_post_draft.md)** — Developer walkthrough of the experiment and serving trade-offs.
 
-## Author
+## Limits & Known Caveats
 
-Created by [kofili98](https://github.com/kofili98)
-
----
-
-**For questions or issues**, please open an issue on the [GitHub repository](https://github.com/kofili98/Sentiment-Analysis/issues).
+- **Truncation at 256 tokens:** Reviews longer than ~200 words can lose their concluding verdict sentence; use the `--max-length 512` ablation to measure accuracy vs. training time cost.
+- **Architectural boundary in serving:** Ollama and vLLM are optimized for autoregressive decoder LLMs, not BERT-style encoder classifiers. Comparing DistilBERT (FastAPI) alongside Qwen2.5-3B (Ollama vs. vLLM) reflects real production architecture choices rather than forcing an encoder into a decoder engine.
+- **Dataset scope:** IMDB is binary English movie-review sentiment; results do not directly generalize to multi-class, multilingual, or domain-shifted customer support text without re-evaluation.

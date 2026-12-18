@@ -1,0 +1,35 @@
+# Central configuration for Open-Model Sentiment Analysis Expansion
+data:
+  raw_csv: "data/IMDB_Dataset.csv"
+  splits_file: "data/splits.json"
+  test_size: 0.20          # 10,000 reviews frozen for final test evaluation
+  val_size: 0.10           # 10% of remaining 40,000 -> 4,000 val, 36,000 train
+  random_seed: 42
+
+baseline:
+  max_features: 25000
+  ngram_range: [1, 2]
+  max_iter: 1000
+  C: 1.0
+
+distilbert:
+  model_name: "distilbert-base-uncased"
+  max_length: 256          # Compare against 512 in ablation; IMDB median is ~230 words
+  learning_rate: 2.0e-5
+  weight_decay: 0.01
+  train_batch_size: 16
+  eval_batch_size: 32
+  num_epochs: 3
+  warmup_ratio: 0.1
+  fp16: true
+  seeds: [42, 123]         # Multi-seed stability check
+
+serving:
+  distilbert_url: "http://127.0.0.1:8000/predict"
+  ollama_url: "http://127.0.0.1:11434/v1/chat/completions"
+  vllm_url: "http://127.0.0.1:8001/v1/chat/completions"
+  sglang_url: "http://127.0.0.1:30000/v1/chat/completions"
+  ollama_model: "qwen2.5:3b"
+  vllm_model: "Qwen/Qwen2.5-3B-Instruct"
+  concurrency_levels: [1, 4, 8, 16]
+  num_requests_per_level: 64
