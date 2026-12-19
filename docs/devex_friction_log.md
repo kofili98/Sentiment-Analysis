@@ -1,6 +1,6 @@
 # Developer Experience (DevEx) Friction Log → Product Requirements
 
-*Structured PM feedback log capturing real developer friction encountered during open-model setup, fine-tuning, evaluation, and serving on Google Colab (Tesla T4, CUDA 13.0), translated into actionable product requirements.*
+*Feedback log capturing real developer friction encountered during open-model setup, fine-tuning, evaluation, and serving on Google Colab (Tesla T4, CUDA 13.0), translated into actionable product requirements.*
 
 ---
 
@@ -13,7 +13,7 @@
 
 ## Friction Item 2: Silent Truncation Accuracy Collapse on Long Reviews (256 vs. 512 Tokens)
 
-- **Observed Friction (Empirically Verified):** Standard DistilBERT tutorials hardcode `max_length=256` to save VRAM. On IMDB, our token-length audit (`n=5,000`) revealed **40.80%** of reviews exceed 256 tokens (`P50=222`, `P75=362`, `P90=588`, `P95=762`). While DistilBERT beat TF-IDF by **+2.93 to +2.98 pp** on reviews `<=200` words (`94.11%` / `93.24%`), it collapsed to **85.85%** on reviews `>350` words—losing to TF-IDF (**91.48%**) by **5.62 percentage points**.
+- **Observed Friction (Empirically Verified):** Standard DistilBERT tutorials hardcode `max_length=256` to save VRAM. On IMDB, our token-length audit (`n=5,000`) revealed **40.80%** of reviews exceed 256 tokens (`P50=222`, `P75=362`, `P90=588`, `P95=762`). While DistilBERT beat TF-IDF by **+2.93 to +2.98 pp** on reviews `<=200` words (`94.11%` / `93.24%`), it collapsed to **85.85%** on reviews `>350` words, losing to TF-IDF (**91.48%**) by **5.62 percentage points**.
 - **Developer Impact:** Developers see a misleadingly small aggregate gain (+0.86 to +1.54 pp) and misdiagnose the model as weak when the real culprit is input truncation.
 - **Product Requirement (PRD-02):** Add an automated **Token-Length Percentile Audit** (`P50/P90/P95` and `% truncated`) to data-prep templates before fine-tuning begins.
 - **Acceptance Criteria:** Data-prep script outputs truncation rates at 256 and 512 tokens and flags a warning when >20% of samples exceed `max_length`.

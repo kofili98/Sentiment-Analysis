@@ -17,7 +17,7 @@
 
 Use this checklist before publishing a new open model sample notebook or reference deployment:
 
-- [ ] **Licensing & Access Gating:** Verify whether the Hugging Face repo is ungated (e.g., DistilBERT, Qwen2.5) or requires a gated-access token (e.g., Gemma, Llama). Document `HF_TOKEN` setup in Step 1 of the quickstart.
+- [ ] **Licensing & Access Gating:** Verify whether the Hugging Face repo is ungated (e.g., DistilBERT, Qwen2.5) or requires a gated-access token (e.g., Gemma, Llama).
 - [ ] **Reproducible Baseline & Data Contract:** Freeze train/val/test split indices (`data/splits.json`) and verify zero preprocessing leakage (e.g., TF-IDF fit strictly on train).
 - [ ] **Precision & Hardware Compatibility:** Validate `fp16` on T4 (16 GB) and `bf16` on Ampere+ (L4/A100), logging peak VRAM (`torch.cuda.max_memory_allocated()`).
 - [ ] **Serving Engine Verification:** Confirm engine-model compatibility before writing docs (encoders -> PyTorch/ONNX/Triton; generative LLMs -> Ollama for local dev, vLLM/SGLang for concurrent GPU serving).
