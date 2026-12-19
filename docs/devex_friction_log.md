@@ -18,13 +18,13 @@
 - **Product Requirement (PRD-02):** Add an automated **Token-Length Percentile Audit** (`P50/P90/P95` and `% truncated`) to data-prep templates before fine-tuning begins.
 - **Acceptance Criteria:** Data-prep script outputs truncation rates at 256 and 512 tokens and flags a warning when >20% of samples exceed `max_length`.
 
-## Friction Item 3: Unstructured Output Drift in Zero-Shot Generative LLM Classification
+## Friction Item 3: Unstructured Output Drift & Lenient Parser Masking in Zero-Shot LLM Classification
 
-- **Observed Friction:** Prompting small open LLMs (2B–4B parameters) for binary classification often risks verbose replies (*"Overall, this review is positive because..."*) instead of strict labels, breaking downstream pipelines. (In our benchmark, `Qwen2.5-3B` with `temperature=0.0` and `max_tokens=4` achieved **100%** format compliance on both Ollama and vLLM, confirming that strict prompting + token caps work well on instruction-tuned 3B models.)
-- **Developer Impact:** Fragile regex post-processing and silent parse failures when teams swap models without validating output adherence.
-- **Product Requirement (PRD-03):** Standardize **Format Compliance Rate** as a first-class metric alongside Accuracy and Latency in LLM evaluation harnesses, and default to structured outputs / guided decoding (e.g., vLLM guided choices) in production guides.
-- **Acceptance Criteria:** Benchmark harness logs `format_compliance_rate` separately from `sample_accuracy` so prompt or decoding regressions are immediately visible.
-
+- **Observed Friction:** Prompting small open LLMs (2B–4B parameters) for binary classification risks verbose replies (*"Overall, this review is positive because..."*) instead of strict single-word labels, breaking downstream pipelines. Worse, our initial benchmark parser (`parse_llm_label` in `src/benchmark_serving.py`) counted any response containing only one of `"positive"` or `"negative"` as compliant—meaning verbose replies could still pass as "100% compliant." While `temperature=0.0` and `max_tokens=4` produced **100% parseable** responses across 64 requests on both Ollama and vLLM, a lenient substring parser overstates strict schema adherence.
+- **Developer Impact:** Lenient evaluation parsers create false confidence during prototyping and let verbose output drift slip into production, where strict JSON or enum parsers fail.
+- **Product Requirement (PRD-03):** Split **`strict_format_compliance_rate`** (exact label match after whitespace/punctuation strip) from **`parseable_rate`** (lenient fallback) in LLM evaluation harnesses, and default to structured outputs / guided decoding (e.g., vLLM guided choices) in production guides. *(Implemented in `src/benchmark_serving.py` for subsequent runs.)*
+- **Acceptance Criteria:** Benchmark harness logs `strict_format_compliance_rate`, `parseable_rate`, and `sample_accuracy` as separate fields so prompt or decoding regressions are immediately visible.
+- 
 ## Friction Item 4: T4 GPU `bf16` vs. `fp16` Runtime Failures in Public Notebooks
 
 - **Observed Friction:** Many modern Hugging Face and vLLM tutorials default to `bf16=True`, which throws runtime errors on NVIDIA T4 GPUs (Turing architecture, 16 GB VRAM, commonly used in free Colab tiers).

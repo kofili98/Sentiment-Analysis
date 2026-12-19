@@ -6,7 +6,7 @@ An end-to-end open-model evaluation, fine-tuning, and inference benchmarking pro
 
 > **Migration Note:** This expansion modernizes the original R-based repository (`legacy_r/` or root `*.R` scripts) into a reproducible Python workflow using **PyTorch, Hugging Face (`transformers`, `datasets`), scikit-learn, FastAPI, Ollama, and vLLM/SGLang**, fixing a TF-IDF train/test leakage issue in the original R scripts and freezing a single stratified 72/8/20 split (`36,000` train / `4,000` val / `10,000` test, exact 50:50 class balance) across all models.
 
-## Key Findings (Tesla T4, CUDA 13.0)
+## Key Findings (Tesla T4: 16 GB GDDR6 / 15.0 GiB Usable, CUDA 13.0)
 
 * **Leak-free Python TF-IDF + Logistic Regression reached 90.49% accuracy** (0.9652 ROC-AUC) in **23.99 s** on CPU with a **1.11 MB** artifact and **1.15 ms** P50 single-request latency—beating the prior 88.4% R baseline.
 
@@ -14,7 +14,7 @@ An end-to-end open-model evaluation, fine-tuning, and inference benchmarking pro
 
 * **Truncation at 256 tokens hid DistilBERT's true upside:** Our token-length audit showed **40.80%** of IMDB reviews exceed 256 tokens (P50 = 222, P75 = 362, P90 = 588, P95 = 762). On reviews `<=200` words, DistilBERT beat TF-IDF by **~3.0 percentage points** (`94.11%` vs. `91.13%` on `<=100w`; `93.24%` vs. `90.31%` on `101-200w`). On reviews `>350` words, truncation caused DistilBERT to drop to **85.85%**, losing to TF-IDF (**91.48%**) by **5.62 percentage points**.
 
-* **Zero-shot Qwen2.5-3B beat fine-tuned DistilBERT (`len=256`) on the 64-review serving slice—with 100% label format compliance:** On the same 64 test reviews, zero-shot `Qwen2.5-3B` hit **92.19%** via Ollama (4-bit GGUF) and **90.62%** via vLLM (FP16) with zero training time, vs. **89.06%** for fine-tuned DistilBERT (`len=256`).
+* **Zero-shot Qwen2.5-3B was directionally competitive with fine-tuned DistilBERT (`len=256`) on the 64-review serving slice:** On the same 64 test reviews, zero-shot `Qwen2.5-3B` scored **92.19% (59/64)** via Ollama (4-bit GGUF) and **90.62% (58/64)** via vLLM (FP16) with **100% parseable** outputs (lenient parser) and zero training, vs. **89.06% (57/64)** for fine-tuned DistilBERT (`len=256`). Because a 1–2 review gap at `n=64` carries a ~±7 pp 95% confidence interval, these accuracies are statistically indistinguishable—a powered accuracy comparison requires `n >= 500` (command in Reproduce Step 6).
 
 * **Prefill-bound serving reality check (Ollama vs. vLLM vs. DistilBERT on the same T4):** Because single-word classification generates only 1–2 output tokens, the workload is **prefill-bound** rather than decode-bound. Fine-tuned DistilBERT (FastAPI FP16) led raw throughput at **120.51 req/s** (`4x` faster than either 3B LLM). Between the two LLM engines, **Ollama (4-bit GGUF, 2.14 GB VRAM)** was faster at low concurrency (`7.38` vs. `4.40 req/s` at c=1) due to lower memory bandwidth cost, while **vLLM (FP16, `--enforce-eager`, 13.09 GB VRAM)** scaled **6.86x** from c=1 to c=8 (`30.19 req/s` peak) and cut median latency by **42%** vs. Ollama at concurrency 16 (`369.2 ms` vs. `639.6 ms` P50).
 
@@ -22,6 +22,7 @@ An end-to-end open-model evaluation, fine-tuning, and inference benchmarking pro
 
 ```text
 .
+├── LICENSE                              # MIT License (code); model weights & IMDB follow upstream licenses
 ├── configs/config.yaml                  # Centralized paths, seeds, hyperparameters, serving URLs
 ├── data/                                # Place IMDB_Dataset.csv here (gitignored); splits.json generated here
 ├── src/
@@ -32,11 +33,11 @@ An end-to-end open-model evaluation, fine-tuning, and inference benchmarking pro
 │   ├── serve_distilbert.py              # Step 6A: FastAPI + PyTorch FP16 inference server
 │   └── benchmark_serving.py             # Step 6B: Async concurrency benchmark (DistilBERT, Ollama, vLLM, SGLang)
 ├── notebooks/
-│   └── colab_end_to_end.ipynb           # Executed Google Colab T4 GPU walkthrough (Tracks A & B)
+│   └── colab_script.ipynb               # Executed Google Colab T4 GPU walkthrough (Tracks A & B)
 ├── docs/
 │   ├── model_readiness_checklist.md     # PM Artifact: Open-model readiness & hardware/VRAM matrix
 │   ├── devex_friction_log.md            # PM Artifact: Developer friction log -> Product Requirements
-│   └── blog_post_draft.md               # Technical tutorial draft + LinkedIn summary
+│   └── blog_post.md                     # Technical tutorial + LinkedIn launch summary
 └── requirements.txt                     # Colab CUDA 13.0 / PyTorch 2.14+ / Transformers 5.x dependencies
 ```
 
@@ -49,10 +50,10 @@ An end-to-end open-model evaluation, fine-tuning, and inference benchmarking pro
 | DistilBERT (seed 42, len=256) | PyTorch + HF Trainer (FP16, T4) | **91.35%** | 0.9171 | 0.9762 | 740.49 s | 1.68 GB | 526.7 req/s | 7.71 ms |
 | DistilBERT (seed 123, len=256) | PyTorch + HF Trainer (FP16, T4) | **92.03%** | 0.9213 | 0.9753 | 756.25 s | 1.68 GB | 524.5 req/s | — |
 | DistilBERT (2-seed mean) | PyTorch + HF Trainer (FP16, T4) | **91.69%** | 0.9192 | 0.9758 | 748.37 s | 1.68 GB | 525.6 req/s | 7.71 ms |
-| Qwen2.5-3B (zero-shot, 4-bit) | Ollama (`llama.cpp`, T4) | **92.19%**\* | — | — | 0 s | 2.14 GB | — | 133.53 ms |
-| Qwen2.5-3B-Instruct (zero-shot, FP16) | vLLM (`--enforce-eager`, T4) | **90.62%**\* | — | — | 0 s | 13.09 GB | — | 195.06 ms |
+| Qwen2.5-3B (zero-shot, 4-bit) | Ollama (`llama.cpp`, T4) | 92.19%\* (59/64) | — | — | 0 s | 2.14 GB | — | 133.53 ms |
+| Qwen2.5-3B-Instruct (zero-shot, FP16) | vLLM (`--enforce-eager`, T4) | 90.62%\* (58/64) | — | — | 0 s | 13.09 GB | — | 195.06 ms |
 
-*\*Zero-shot accuracy measured on the 64-review serving benchmark slice (on the same 64 reviews, fine-tuned DistilBERT `seed_42_len_256` scored `89.06%`).*
+*\*Zero-shot accuracy measured on the 64-review serving benchmark slice (on the same 64 reviews, fine-tuned DistilBERT `seed_42_len_256` scored `89.06%`, 57/64). With `n=64` (~±7 pp 95% CI), these three slice accuracies are statistically indistinguishable; throughput and latency figures are unaffected by sample size.*
 
 ### Error Analysis Breakdown (Seed 42 vs. TF-IDF on 10,000 Test Reviews)
 
@@ -81,22 +82,23 @@ An end-to-end open-model evaluation, fine-tuning, and inference benchmarking pro
 
 ### Serving Concurrency Comparison (Same Tesla T4, 64 Sampled Test Requests)
 
-| Backend | Model & Precision | Peak VRAM | C=1 (P50 / P99 / req/s) | C=4 (P50 / P99 / req/s) | C=8 (P50 / P99 / req/s) | C=16 (P50 / P99 / req/s) | Format Compliance |
+| Backend | Model & Precision | Peak VRAM | C=1 (P50 / P99 / req/s) | C=4 (P50 / P99 / req/s) | C=8 (P50 / P99 / req/s) | C=16 (P50 / P99 / req/s) | Parseable (Lenient)† |
 | ----- | ----- | ----- | ----- | ----- | ----- | ----- | ----- |
 | **FastAPI + PyTorch** | DistilBERT-base (FP16) | 1.68 GB | 7.7 ms / 108.1 ms\* / 83.1 | **32.2 ms / 46.8 ms / 120.5** | 71.6 ms / 119.8 ms / 105.9 | 152.6 ms / 227.2 ms / 100.9 | 100% |
 | **Ollama** (`llama.cpp`) | `qwen2.5:3b` (4-bit GGUF) | 2.14 GB | 133.5 ms / 216.0 ms / 7.38 | 132.2 ms / 161.1 ms / 29.62 | 266.1 ms / 282.8 ms / 29.72 | 639.6 ms / 690.3 ms / 24.67 | 100% |
 | **vLLM** (`--enforce-eager`) | `Qwen/Qwen2.5-3B-Instruct` (FP16) | 13.09 GB | 195.1 ms / 867.7 ms\* / 4.40 | 249.3 ms / 373.7 ms / 14.66 | **259.8 ms / 282.9 ms / 30.19** | **369.2 ms** / 1357.4 ms / **26.28** | 100% |
 
-*\*C=1 P99 spikes on DistilBERT (`108.1 ms`) and vLLM (`867.7 ms`) reflect first-request CUDA kernel cold-start overhead. vLLM pre-allocates 85% of T4 VRAM (`13.09 GB`) for its PagedAttention KV cache.*
+*\*C=1 P99 spikes on DistilBERT (`108.1 ms`) and vLLM (`867.7 ms`) reflect first-request CUDA kernel cold-start overhead. vLLM pre-allocates 85% of usable T4 VRAM (`13.09 GB` of `15.0 GiB` usable / `16 GB` physical GDDR6) for its PagedAttention KV cache.*
+*†The recorded 64-request run used `parse_llm_label` (lenient substring check with `max_tokens=4`). `src/benchmark_serving.py` now logs `strict_format_compliance_rate` (exact single-word match) separately from `parseable_rate` for future runs (see PRD-03 in the DevEx Friction Log).*
 
 ## Reproduce in Google Colab (Tesla T4 GPU)
 
-All experiments, fine-tuning runs, and Track A / Track B serving benchmarks were executed end-to-end in **Google Colab** using [notebooks/colab\_end\_to\_end.ipynb](https://www.google.com/search?q=notebooks%2Fcolab_end_to_end.ipynb) on an **NVIDIA Tesla T4 (15 GB VRAM, CUDA 13.0)** runtime.
+All experiments, fine-tuning runs, and Track A / Track B serving benchmarks were executed end-to-end in **Google Colab** using [notebooks/colab_script.ipynb](https://github.com/kofili98/Sentiment-Analysis/blob/main/notebooks/colab_script.ipynb) on an **NVIDIA Tesla T4 (16 GB GDDR6 / 15.0 GiB usable in `nvidia-smi`, CUDA 13.0)** runtime.
 
 ### 1. Colab Runtime & Environment Setup
 
-1. Open [notebooks/colab\_end\_to\_end.ipynb](https://www.google.com/search?q=notebooks%2Fcolab_end_to_end.ipynb) in Google Colab and switch the hardware accelerator via **Runtime → Change runtime type → T4 GPU**.
-2. Verify the GPU, clone the repository, and install dependencies directly into the Colab container; no virtual environment (`venv`) is required:
+1. Open [notebooks/colab_script.ipynb](https://github.com/kofili98/Sentiment-Analysis/blob/main/notebooks/colab_script.ipynb) in Google Colab and switch the hardware accelerator via **Runtime → Change runtime type → T4 GPU**.
+2. Verify the GPU, clone the repository, and install dependencies directly into the Colab container—no virtual environment (`venv`) is required:
 
 ```python
 !nvidia-smi
@@ -143,11 +145,11 @@ os.environ["HF_TOKEN"] = userdata.get("HF_TOKEN")
   --distilbert-run-dir results/distilbert/seed_42_len_256
 ```
 
-This writes three inspection tables to `results/analysis/`: `length_bucket_audit.csv`, `lda_topic_error_audit.csv`, and `distilbert_error_samples.csv` (top 30 high-confidence misclassified reviews), which are displayed inline in **Cell 9** of [notebooks/colab\_end\_to\_end.ipynb](https://www.google.com/search?q=notebooks%2Fcolab_end_to_end.ipynb).
+This writes three inspection tables to `results/analysis/`—`length_bucket_audit.csv`, `lda_topic_error_audit.csv`, and `distilbert_error_samples.csv` (top 30 high-confidence misclassified reviews)—which are displayed inline in **Cell 9** of [`notebooks/colab_script.ipynb`](notebooks/colab_script.ipynb).
 
 ### 6. Serve & Benchmark Concurrency (Single-GPU Sequential Flow)
 
-Because Colab provides a single 15 GB T4 GPU, start each inference server in the background inside the notebook and **stop it before launching the next engine** to avoid VRAM contention.
+Because Colab provides a single Tesla T4 (15.0 GiB usable VRAM), start each inference server in the background inside the notebook and **stop it before launching the next engine** to avoid VRAM contention.
 
 **Track A — Fine-Tuned DistilBERT (FastAPI + PyTorch FP16):**
 
@@ -185,15 +187,24 @@ Because Colab provides a single 15 GB T4 GPU, start each inference server in the
 !pkill -f vllm
 ```
 
-> **Running Locally (Optional):** The same `src/` modules also run outside Colab on any local Linux/macOS/CUDA machine: create a virtual environment (`python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt`) and run the commands above without the leading `!` prefix.
+**Optional — Statistically Powered Zero-Shot Accuracy Check (`n = 500`, ~±2.6 pp 95% CI):**
+
+```python
+# Run at a single concurrency level (c=8) so 500 reviews finish in ~17s on Ollama/vLLM (~5s on FastAPI)
+!python3 -m src.benchmark_serving --backend distilbert --concurrency 8 --num-requests 500
+!python3 -m src.benchmark_serving --backend ollama --model qwen2.5:3b --concurrency 8 --num-requests 500
+!python3 -m src.benchmark_serving --backend vllm --model Qwen/Qwen2.5-3B-Instruct --concurrency 8 --num-requests 500
+```
+
+> **Running Locally (Optional):** The same `src/` modules also run outside Colab on any local Linux/macOS/CUDA machine—create a virtual environment (`python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt`) and run the commands above without the leading `!` prefix.
 
 ## Product Management & Ecosystem Artifacts
 
-* [Open-Model Readiness Checklist \& Hardware Matrix](https://www.google.com/search?q=docs%2Fmodel_readiness_checklist.md): Compares DistilBERT, Qwen2.5-3B-Instruct, Gemma-2-2B-it, and NVIDIA Nemotron-Mini-4B-Instruct across licenses, VRAM budgets, quantization, and serving engine support.
+* [**Open-Model Readiness Checklist & Hardware Matrix**](https://github.com/kofili98/Sentiment-Analysis/blob/main/docs/model_readiness_checklist.md): Compares DistilBERT, Qwen2.5-3B-Instruct, Gemma-2-2B-it, and NVIDIA Nemotron-Mini-4B-Instruct across verified checkpoint licenses, VRAM budgets, quantization, and serving engine support.
 
-* [Developer Friction Log \& Product Requirements](https://www.google.com/search?q=docs%2Fdevex_friction_log.md): Captures real friction hit during Colab CUDA 13.0 setup, `transformers` v5 migration, 256-token truncation, Ollama `zstd` setup, and prefill-bound vLLM vs. Ollama serving, translated into actionable PM requirements.
+* [**Developer Friction Log & Product Requirements**](https://github.com/kofili98/Sentiment-Analysis/blob/main/docs/devex_friction_log.md): Captures real friction hit during Colab CUDA 13.0 setup, `transformers` v5 migration, 256-token truncation, lenient label-parser masking (PRD-03), Ollama `zstd` setup, and prefill-bound vLLM vs. Ollama serving, translated into actionable PM requirements.
 
-* [Technical Blog Post \& Social Launch Draft](https://www.google.com/search?q=docs%2Fblog_post_draft.md): Developer walkthrough populated with the complete Track A & B Tesla T4 benchmark results.
+* [**Technical Blog Post**](https://github.com/kofili98/Sentiment-Analysis/blob/main/docs/blog_post.md): Developer walkthrough populated with the complete Track A & B Tesla T4 benchmark results.
 
 ## Limits & Known Caveats
 
@@ -201,6 +212,8 @@ Because Colab provides a single 15 GB T4 GPU, start each inference server in the
 
 * **Multi-seed variance:** Accuracy varied by 0.68 pp between seed 42 (91.35%, FP=650/FN=215) and seed 123 (92.03%, FP=463/FN=334), highlighting why single-seed transformer benchmarks can be misleading.
 
+* **Small serving-slice sample size (`n=64`) & lenient parser:** The 64-review serving slice is sufficient for latency and throughput benchmarking, but its ~±7 pp 95% CI cannot separate 57/64, 58/64, and 59/64 accuracy; rerun with `--num-requests 500` for a powered accuracy comparison and strict single-word compliance logging.
+
 * **Quantization & workload caveat in Track B:** Ollama served 4-bit GGUF (`2.14 GB` VRAM) while vLLM served FP16 (`13.09 GB` VRAM, `--enforce-eager`) on a 1–2 output-token prefill-bound task. Published 10x–20x vLLM speedups over Ollama occur on long multi-token generation workloads at matched precision and higher concurrency.
 
-* **Dataset scope:** IMDB is binary English movie-review sentiment; results do not directly generalize to multi-class, multilingual, or domain-shifted customer support text without re-evaluation.
+* **Dataset & licensing scope:** IMDB is binary English movie-review sentiment; results do not directly generalize to multi-class, multilingual, or domain-shifted customer support text without re-evaluation. Repository code is MIT-licensed ([`LICENSE`](LICENSE)); `Qwen/Qwen2.5-3B-Instruct` uses the non-commercial Qwen Research License (use `Qwen2.5-1.5B/7B` Apache 2.0 or `Nemotron-Mini-4B-Instruct` for commercial deployments).

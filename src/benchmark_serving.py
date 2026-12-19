@@ -8,7 +8,7 @@ Benchmarks:
     * SGLang  (`--backend sglang`, default model: Qwen/Qwen2.5-3B-Instruct)
 
 Reports P50/P95/P99 latency (ms), throughput (req/s and output tokens/s),
-label-format compliance rate, and zero-shot accuracy on sampled test reviews.
+strict label-format compliance vs. lenient parseable rate, and sample accuracy.
 """
 
 from __future__ import annotations
@@ -33,7 +33,21 @@ SYSTEM_PROMPT = (
 )
 
 
+def parse_llm_label_strict(text: str) -> int | None:
+    """Strict single-word format check (allows only trailing whitespace/punctuation)."""
+    cleaned = text.strip().lower().strip(" .!\"'`")
+    if cleaned == "positive":
+        return 1
+    if cleaned == "negative":
+        return 0
+    return None
+
+
 def parse_llm_label(text: str) -> int | None:
+    """Lenient fallback parser: accepts any unambiguous mention of positive or negative."""
+    strict = parse_llm_label_strict(text)
+    if strict is not None:
+        return strict
     cleaned = text.strip().lower()
     if cleaned.startswith("positive"):
         return 1
@@ -62,6 +76,7 @@ async def send_one_request(
             data = resp.json()
             pred_str = data["predictions"][0]["label"]
             pred = 1 if pred_str == "positive" else 0
+            strict_pred = pred
             out_tokens = 1
         else:
             payload = {
@@ -77,6 +92,7 @@ async def send_one_request(
             resp.raise_for_status()
             data = resp.json()
             content = data["choices"][0]["message"]["content"]
+            strict_pred = parse_llm_label_strict(content)
             pred = parse_llm_label(content)
             out_tokens = int(data.get("usage", {}).get("completion_tokens", 1))
 
@@ -85,6 +101,7 @@ async def send_one_request(
             "ok": True,
             "latency_ms": latency_ms,
             "pred": pred,
+            "strict_pred": strict_pred,
             "true_label": true_label,
             "out_tokens": out_tokens,
         }
@@ -93,6 +110,7 @@ async def send_one_request(
             "ok": False,
             "latency_ms": (time.perf_counter() - t0) * 1000.0,
             "pred": None,
+            "strict_pred": None,
             "true_label": true_label,
             "out_tokens": 0,
             "error": str(exc),
@@ -121,6 +139,7 @@ async def run_concurrency_level(
     ok_results = [r for r in results if r["ok"]]
     latencies = np.array([r["latency_ms"] for r in ok_results]) if ok_results else np.array([0.0])
     parsed = [r for r in ok_results if r["pred"] is not None]
+    strict_parsed = [r for r in ok_results if r["strict_pred"] is not None]
     correct = sum(1 for r in parsed if r["pred"] == r["true_label"])
     total_tokens = sum(r["out_tokens"] for r in ok_results)
 
@@ -137,7 +156,8 @@ async def run_concurrency_level(
         "p50_ms": round(float(np.percentile(latencies, 50)), 2),
         "p95_ms": round(float(np.percentile(latencies, 95)), 2),
         "p99_ms": round(float(np.percentile(latencies, 99)), 2),
-        "format_compliance_rate": round(len(parsed) / max(len(ok_results), 1), 4),
+        "strict_format_compliance_rate": round(len(strict_parsed) / max(len(ok_results), 1), 4),
+        "parseable_rate": round(len(parsed) / max(len(ok_results), 1), 4),
         "sample_accuracy": round(correct / max(len(parsed), 1), 4),
     }
 
