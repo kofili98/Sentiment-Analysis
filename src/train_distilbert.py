@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import time
 from pathlib import Path
 from typing import Any
@@ -86,6 +87,11 @@ def train_single_seed(
         label2id={"negative": 0, "positive": 1},
     )
 
+    train_batch_size = int(db_cfg["train_batch_size"])
+    num_epochs = float(db_cfg["num_epochs"])
+    total_steps = math.ceil(len(train_tok) / train_batch_size) * num_epochs
+    warmup_steps = max(1, round(float(db_cfg["warmup_ratio"]) * total_steps))
+
     training_args = TrainingArguments(
         output_dir=str(run_dir / "checkpoints"),
         eval_strategy="epoch",
@@ -93,11 +99,11 @@ def train_single_seed(
         logging_strategy="steps",
         logging_steps=100,
         learning_rate=float(db_cfg["learning_rate"]),
-        per_device_train_batch_size=int(db_cfg["train_batch_size"]),
+        per_device_train_batch_size=train_batch_size,
         per_device_eval_batch_size=int(db_cfg["eval_batch_size"]),
-        num_train_epochs=float(db_cfg["num_epochs"]),
+        num_train_epochs=num_epochs,
         weight_decay=float(db_cfg["weight_decay"]),
-        warmup_ratio=float(db_cfg["warmup_ratio"]),
+        warmup_steps=warmup_steps,
         fp16=use_fp16,
         load_best_model_at_end=True,
         metric_for_best_model="roc_auc",
@@ -153,7 +159,8 @@ def train_single_seed(
         "max_length": max_length,
         "device": gpu_name,
         "fp16": use_fp16,
-        "epochs": float(db_cfg["num_epochs"]),
+        "epochs": num_epochs,
+        "warmup_steps": warmup_steps,
         "train_samples": len(splits["train"]),
         "val_samples": len(splits["val"]),
         "test_samples": len(splits["test"]),

@@ -6,7 +6,6 @@ venv/
 .ipynb_checkpoints/
 .vs/
 
-
 # Large Datasets & Checkpoints
 data/*.csv
 results/**/checkpoints/
@@ -17,3 +16,4 @@ results/**/best_model/
 # OS
 .DS_Store
 Thumbs.db
+gitclone

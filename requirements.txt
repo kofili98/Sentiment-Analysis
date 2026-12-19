@@ -1,24 +1,28 @@
-# Core ML & Deep Learning (CUDA 12.x compatible on Colab T4 / Linux)
-torch>=2.3.0,<2.7.0
-transformers>=4.44.0,<5.0.0
-datasets>=2.20.0,<4.0.0
-evaluate>=0.4.2,<1.0.0
-accelerate>=0.33.0,<2.0.0
-peft>=0.12.0,<1.0.0
+# Core ML & Deep Learning (Colab CUDA 13.0 / PyTorch 2.14+ & Transformers 5.x compatible)
+# Note: Avoid overly tight upper bounds so Colab's pre-installed CUDA PyTorch,
+# huggingface-hub, and fsspec are not downgraded.
+torch>=2.14.0
+transformers>=5.20.0
+huggingface-hub>=1.32.0,<3.0
+datasets>=5.2.0
+fsspec>=2026.6.0
+evaluate>=0.4.3
+accelerate>=1.16.0
+peft>=0.21.0
 
 # Classical Baseline, Topic Modeling & Metrics
-scikit-learn>=1.5.0,<1.7.0
-pandas>=2.2.0,<3.0.0
-numpy>=1.26.0,<2.3.0
-pyyaml>=6.0.1,<7.0.0
+scikit-learn>=1.9.0
+pandas>=2.2.0
+numpy>=2.0.0
+pyyaml>=6.0.2
 
 # Serving & Benchmarking
-fastapi>=0.115.0,<1.0.0
-uvicorn>=0.30.0,<1.0.0
-httpx>=0.27.0,<1.0.0
-pydantic>=2.8.0,<3.0.0
-tqdm>=4.66.0,<5.0.0
+fastapi>=0.165.0
+uvicorn>=0.34.0
+httpx>=0.28.0
+pydantic>=2.14.0
+tqdm>=4.67.0
 
 # Visualization
-matplotlib>=3.9.0,<4.0.0
-seaborn>=0.13.2,<1.0.0
+matplotlib>=3.10.0
+seaborn>=0.13.2
