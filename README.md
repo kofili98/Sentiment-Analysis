@@ -185,15 +185,15 @@ Because Colab provides a single 15 GB T4 GPU, start each inference server in the
 !pkill -f vllm
 ```
 
-> **Running Locally (Optional):** The same `src/` modules also run outside Colab on any local Linux/macOS/CUDA machine—create a virtual environment (`python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt`) and run the commands above without the leading `!` prefix.
+> **Running Locally (Optional):** The same `src/` modules also run outside Colab on any local Linux/macOS/CUDA machine: create a virtual environment (`python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt`) and run the commands above without the leading `!` prefix.
 
 ## Product Management & Ecosystem Artifacts
 
-* [Open-Model Readiness Checklist \& Hardware Matrix](https://www.google.com/search?q=docs%2Fmodel_readiness_checklist.md) — Compares DistilBERT, Qwen2.5-3B-Instruct, Gemma-2-2B-it, and NVIDIA Nemotron-Mini-4B-Instruct across licenses, VRAM budgets, quantization, and serving engine support.
+* [Open-Model Readiness Checklist \& Hardware Matrix](https://www.google.com/search?q=docs%2Fmodel_readiness_checklist.md): Compares DistilBERT, Qwen2.5-3B-Instruct, Gemma-2-2B-it, and NVIDIA Nemotron-Mini-4B-Instruct across licenses, VRAM budgets, quantization, and serving engine support.
 
-* [Developer Friction Log \& Product Requirements](https://www.google.com/search?q=docs%2Fdevex_friction_log.md) — Captures real friction hit during Colab CUDA 13.0 setup, `transformers` v5 migration, 256-token truncation, Ollama `zstd` setup, and prefill-bound vLLM vs. Ollama serving, translated into actionable PM requirements.
+* [Developer Friction Log \& Product Requirements](https://www.google.com/search?q=docs%2Fdevex_friction_log.md): Captures real friction hit during Colab CUDA 13.0 setup, `transformers` v5 migration, 256-token truncation, Ollama `zstd` setup, and prefill-bound vLLM vs. Ollama serving, translated into actionable PM requirements.
 
-* [Technical Blog Post \& Social Launch Draft](https://www.google.com/search?q=docs%2Fblog_post_draft.md) — Developer walkthrough populated with the complete Track A & B Tesla T4 benchmark results.
+* [Technical Blog Post \& Social Launch Draft](https://www.google.com/search?q=docs%2Fblog_post_draft.md): Developer walkthrough populated with the complete Track A & B Tesla T4 benchmark results.
 
 ## Limits & Known Caveats
 
