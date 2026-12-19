@@ -7,7 +7,7 @@ I expanded my IMDB sentiment analysis project into a 3-tier open-model benchmark
 3. **Zero-shot Qwen2.5-3B (Ollama vs. vLLM on the same T4):** ~91%–92% zero-shot accuracy (58–59/64, statistically comparable to DistilBERT's 57/64 on the 64-review serving slice) with **100% parseable** outputs and zero training.
 
 Two findings I didn't expect until I measured them:
-- **The 256-token truncation trap:** 40.8% of IMDB reviews exceed 256 tokens. DistilBERT beat TF-IDF by **+3.0 pp** on reviews ≤200 words (93–94%), then dropped to 85.85% on reviews >350 words—losing to TF-IDF (91.48%) by **5.62 pp**.
+- **The 256-token truncation trap:** 40.8% of IMDB reviews exceed 256 tokens. DistilBERT beat TF-IDF by **+3.0 pp** on reviews ≤200 words (93–94%), then dropped to 85.85% on reviews >350 words, losing to TF-IDF (91.48%) by **5.62 pp**.
 - **Prefill-bound serving nuance:** Because classification outputs 1–2 tokens, 4-bit Ollama (`2.14 GB` VRAM) beat FP16 vLLM (`13.09 GB`) at concurrency 1–4, while vLLM scaled **6.86x** to edge out Ollama at concurrency 8–16 and cut median P50 latency by **42%** at concurrency 16 (`369 ms` vs. `640 ms`).
 
 Repo, executed Colab notebook, Open-Model Readiness Checklist, and DevEx Friction Log: `https://github.com/kofili98/Sentiment-Analysis`

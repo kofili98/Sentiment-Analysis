@@ -1,6 +1,6 @@
 # Open-Model Readiness Checklist & Hardware Matrix
 
-*Product Management artifact evaluating candidate open models for sentiment classification and developer reference workflows on accessible NVIDIA GPU hardware (Tesla T4: 16 GB GDDR6 / 15.0 GiB usable with ECC; L4: 24 GB).*
+*Evaluating candidate open models for sentiment classification and developer reference workflows on accessible NVIDIA GPU hardware (Tesla T4: 16 GB GDDR6 / 15.0 GiB usable with ECC; L4: 24 GB).*
 
 ## 1. Candidate Model Comparison Matrix
 
