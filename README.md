@@ -96,7 +96,7 @@ All experiments, fine-tuning runs, and Track A / Track B serving benchmarks were
 ### 1. Colab Runtime & Environment Setup
 
 1. Open [notebooks/colab\_end\_to\_end.ipynb](https://www.google.com/search?q=notebooks%2Fcolab_end_to_end.ipynb) in Google Colab and switch the hardware accelerator via **Runtime → Change runtime type → T4 GPU**.
-2. Verify the GPU, clone the repository, and install dependencies directly into the Colab container—no virtual environment (`venv`) is required:
+2. Verify the GPU, clone the repository, and install dependencies directly into the Colab container; no virtual environment (`venv`) is required:
 
 ```python
 !nvidia-smi
@@ -143,7 +143,7 @@ os.environ["HF_TOKEN"] = userdata.get("HF_TOKEN")
   --distilbert-run-dir results/distilbert/seed_42_len_256
 ```
 
-This writes three inspection tables to `results/analysis/`—`length_bucket_audit.csv`, `lda_topic_error_audit.csv`, and `distilbert_error_samples.csv` (top 30 high-confidence misclassified reviews)—which are displayed inline in **Cell 9** of [notebooks/colab\_end\_to\_end.ipynb](https://www.google.com/search?q=notebooks%2Fcolab_end_to_end.ipynb).
+This writes three inspection tables to `results/analysis/`: `length_bucket_audit.csv`, `lda_topic_error_audit.csv`, and `distilbert_error_samples.csv` (top 30 high-confidence misclassified reviews), which are displayed inline in **Cell 9** of [notebooks/colab\_end\_to\_end.ipynb](https://www.google.com/search?q=notebooks%2Fcolab_end_to_end.ipynb).
 
 ### 6. Serve & Benchmark Concurrency (Single-GPU Sequential Flow)
 
